@@ -21,6 +21,12 @@ const speakerSchema = new mongoose.Schema(
 
 const recordingSchema = new mongoose.Schema(
   {
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      required: true,
+      ref: 'User',
+      index: true
+    },
     name: {
       type: String,
       required: true,
@@ -81,6 +87,11 @@ const recordingSchema = new mongoose.Schema(
       type: String,
       enum: ['uploaded', 'processing', 'completed', 'failed'],
       default: 'uploaded'
+    },
+    transcriptionModel: {
+      type: String,
+      enum: ['openai', 'sargam'],
+      default: 'openai'
     }
   },
   {

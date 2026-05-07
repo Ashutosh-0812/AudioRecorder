@@ -1,6 +1,29 @@
-export function RecordingsList({ session, recordings, onGoBack, onLogout }) {
+import { useEffect, useState } from 'react';
+
+export function RecordingsList({ recordings, onGoBack, session }) {
+  const [activeRecording, setActiveRecording] = useState(null);
+
+  useEffect(() => {
+    function handleEscape(event) {
+      if (event.key === 'Escape') {
+        setActiveRecording(null);
+      }
+    }
+
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, []);
+
+  function openDetails(recording) {
+    setActiveRecording(recording);
+  }
+
+  function closeDetails() {
+    setActiveRecording(null);
+  }
+
   return (
-    <section className="app-shell records-shell">
+    <section className="records-shell">
       <header className="topbar">
         <button className="ghost-button" onClick={onGoBack}>
           ← Back
@@ -9,9 +32,6 @@ export function RecordingsList({ session, recordings, onGoBack, onLogout }) {
           <div className="eyebrow">Saved files</div>
           <h2>Recordings</h2>
         </div>
-        <button className="ghost-button" onClick={onLogout}>
-          Logout
-        </button>
       </header>
 
       <div className="records-list panel">
@@ -19,7 +39,19 @@ export function RecordingsList({ session, recordings, onGoBack, onLogout }) {
           <p className="empty-state">No recordings saved yet.</p>
         ) : (
           recordings.map((item) => (
-            <article className="record-row" key={item.id}>
+            <article
+              className="record-row"
+              key={item.id}
+              onClick={() => openDetails(item)}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  openDetails(item);
+                }
+              }}
+            >
               <div className="record-icon">♪</div>
               <div className="record-content">
                 <strong>{item.fileName}</strong>
@@ -32,18 +64,52 @@ export function RecordingsList({ session, recordings, onGoBack, onLogout }) {
                     <p>{item.transcript.substring(0, 150)}...</p>
                   </div>
                 )}
-                {item.summary && (
-                  <div className="summary-preview">
-                    <strong>Summary:</strong>
-                    <p>{item.summary}</p>
-                  </div>
-                )}
               </div>
-              <audio controls src={item.audioUrl} />
+              <div
+                className="record-audio"
+                onClick={(event) => event.stopPropagation()}
+                onKeyDown={(event) => event.stopPropagation()}
+              >
+                <audio controls src={item.audioUrl} />
+              </div>
             </article>
           ))
         )}
       </div>
+
+      {activeRecording && (
+        <div className="modal-overlay" onClick={closeDetails}>
+          <div className="modal-card recording-modal" onClick={(event) => event.stopPropagation()}>
+            <div className="section-head">
+              <h3>{activeRecording.fileName}</h3>
+              <button type="button" className="ghost-button" onClick={closeDetails}>
+                Close
+              </button>
+            </div>
+
+            <div className="recording-modal-meta">
+              <p>
+                <strong>User:</strong> {session?.name || session?.email || 'Unknown user'}
+              </p>
+              <p>
+                <strong>Mode:</strong> {activeRecording.modeLabel}
+              </p>
+              <p>
+                <strong>Keywords:</strong> {activeRecording.keywords || 'No keywords'}
+              </p>
+            </div>
+
+            <div className="recording-modal-audio">
+              <audio controls src={activeRecording.audioUrl} />
+            </div>
+
+            <div className="recording-modal-transcript">
+              <p className="panel-label">Full transcript</p>
+              <p>{activeRecording.transcript || 'Transcript not available yet.'}</p>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

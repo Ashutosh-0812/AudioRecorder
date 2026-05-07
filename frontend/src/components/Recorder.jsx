@@ -1,3 +1,5 @@
+import { Play, Pause, Square, Save, X, Check } from 'lucide-react';
+
 export function Recorder({
   session,
   mode,
@@ -6,10 +8,7 @@ export function Recorder({
   isPaused,
   recordingMeta,
   setRecordingMeta,
-  speakers,
   draftAudioUrl,
-  statusMessage,
-  errorMessage,
   isBusy,
   isTranscribing,
   onGoBack,
@@ -17,118 +16,149 @@ export function Recorder({
   onPauseRecording,
   onResumeRecording,
   onStopRecording,
-  onSaveRecording,
-  onShowRecords,
-  onEditSpeakers
+  onSaveRecording
 }) {
   return (
     <section className="recorder-shell">
-      <div className="phone-frame">
-        <div className="phone-top">
-          <span>9:41</span>
-          <span className="status-dots">◔ ◔ ◔</span>
-        </div>
-
-        <div className="phone-header">
-          <button type="button" className="icon-button" onClick={onGoBack}>
-            ←
-          </button>
+      <div className="recorder-panel panel">
+        <div className="recorder-hero">
           <div>
-            <h2>Sound Recorder</h2>
-            <p>{session?.email}</p>
-          </div>
-          <button type="button" className="icon-button">⚙</button>
-        </div>
-
-        <div className="timer-block">
-          <div className="timer">{formatTime(elapsed)}</div>
-          <p>{isRecording ? (isPaused ? 'Paused...' : 'Recording...') : 'Ready to record'}</p>
-        </div>
-
-        <div className="waveform" aria-hidden="true">
-          <span />
-          <span />
-          <span />
-          <span />
-        </div>
-
-        <div className="mode-pill">{mode.title} Mode</div>
-
-        <div className="meta-grid">
-          <label>
-            File name
-            <input
-              value={recordingMeta.fileName}
-              onChange={(event) => setRecordingMeta((current) => ({ ...current, fileName: event.target.value }))}
-              placeholder="meeting-brief-01"
-            />
-          </label>
-          <label>
-            Keywords
-            <input
-              value={recordingMeta.keywords}
-              onChange={(event) => setRecordingMeta((current) => ({ ...current, keywords: event.target.value }))}
-              placeholder="budget, launch, action items"
-            />
-          </label>
-          {speakers.length > 0 && (
-            <div className="speakers-display">
-              {speakers.map((speaker) => (
-                <div key={speaker.id} className="speaker-badge">
-                  {speaker.name}
-                </div>
-              ))}
+            <p className="eyebrow eyebrow-dark">Recording session</p>
+            <div className="recorder-title-row">
+              <button type="button" className="ghost-button" onClick={onGoBack}>
+                ← Back
+              </button>
+              <div>
+                <h2>Sound Recorder</h2>
+              </div>
             </div>
-          )}
-        </div>
-
-        <div className="controls">
-          <button type="button" className="control-button end" onClick={onStopRecording} disabled={!isRecording && !draftAudioUrl}>
-            End
-          </button>
-          {!isRecording ? (
-            <button type="button" className="control-button start" onClick={onStartRecording}>
-              Record
-            </button>
-          ) : isPaused ? (
-            <button type="button" className="control-button pause" onClick={onResumeRecording}>
-              Resume
-            </button>
-          ) : (
-            <button type="button" className="control-button pause" onClick={onPauseRecording}>
-              Pause
-            </button>
-          )}
-          <button type="button" className="control-button records" onClick={onShowRecords}>
-            Records
-          </button>
-        </div>
-
-        {speakers.length > 0 && (
-          <button
-            type="button"
-            className="primary-button"
-            onClick={onEditSpeakers}
-            style={{ marginBottom: '0.5rem' }}
-          >
-            Edit speaker names
-          </button>
-        )}
-
-        <div className="action-row">
-          <button type="button" className="primary-button" onClick={onSaveRecording} disabled={!draftAudioUrl || isBusy}>
-            {isBusy ? 'Saving...' : isTranscribing ? 'Generating transcript...' : 'Save recording'}
-          </button>
-        </div>
-
-        {draftAudioUrl && (
-          <div className="audio-preview">
-            <audio controls src={draftAudioUrl} />
           </div>
-        )}
+          <div className="recorder-status-card">
+            <span className={`status-pill ${isRecording ? (isPaused ? 'paused' : 'live') : 'idle'}`}>
+              {isRecording ? (isPaused ? 'Paused' : 'Recording') : 'Ready'}
+            </span>
+            <strong>{formatTime(elapsed)}</strong>
+            <small>{mode.title} mode</small>
+          </div>
+        </div>
 
-        {errorMessage && <div className="message error">{errorMessage}</div>}
-        {statusMessage && <div className="message success">{statusMessage}</div>}
+        <div className="recorder-grid">
+          <div className="recorder-main">
+            <div className="meta-grid recorder-meta-grid">
+              <label>
+                File name
+                <input
+                  value={recordingMeta.fileName}
+                  onChange={(event) => setRecordingMeta((current) => ({ ...current, fileName: event.target.value }))}
+                  placeholder="meeting-brief-01"
+                />
+              </label>
+              <label>
+                Keywords
+                <input
+                  value={recordingMeta.keywords}
+                  onChange={(event) => setRecordingMeta((current) => ({ ...current, keywords: event.target.value }))}
+                  placeholder="budget, launch, action items"
+                />
+              </label>
+              <label>
+                Transcription Model
+                <select
+                  value={recordingMeta.transcriptionModel || 'openai'}
+                  onChange={(event) => setRecordingMeta((current) => ({ ...current, transcriptionModel: event.target.value }))}
+                >
+                  <option value="openai">OpenAI (Whisper)</option>
+                  <option value="sargam">Sargam Model</option>
+                </select>
+              </label>
+              {(mode.key === 'interview' || mode.key === 'meeting') && (
+                <label>
+                  Number of speakers
+                  {mode.key === 'interview' ? (
+                    <input type="number" value="2" disabled />
+                  ) : (
+                    <input
+                      type="number"
+                      min="1"
+                      max="10"
+                      value={recordingMeta.speakerCount}
+                      onChange={(event) =>
+                        setRecordingMeta((current) => ({
+                          ...current,
+                          speakerCount: String(Math.max(1, Math.min(10, Number(event.target.value) || 1)))
+                        }))
+                      }
+                    />
+                  )}
+                </label>
+              )}
+            </div>
+
+            <div className="recorder-controls-row">
+              <button 
+                type="button" 
+                className="icon-control end-control" 
+                onClick={onStopRecording} 
+                disabled={!isRecording && !draftAudioUrl}
+                title="End recording"
+              >
+                <X size={24} />
+              </button>
+              
+              {!isRecording ? (
+                <button 
+                  type="button" 
+                  className="icon-control record-control" 
+                  onClick={onStartRecording}
+                  title="Start recording"
+                >
+                  <Play size={28} />
+                </button>
+              ) : isPaused ? (
+                <button 
+                  type="button" 
+                  className="icon-control pause-control" 
+                  onClick={onResumeRecording}
+                  title="Resume recording"
+                >
+                  <Play size={28} />
+                </button>
+              ) : (
+                <button 
+                  type="button" 
+                  className="icon-control pause-control" 
+                  onClick={onPauseRecording}
+                  title="Pause recording"
+                >
+                  <Pause size={28} />
+                </button>
+              )}
+              
+              <button 
+                type="button" 
+                className="icon-control save-control" 
+                onClick={onSaveRecording} 
+                disabled={!draftAudioUrl || isBusy}
+                title={isBusy ? 'Saving...' : isTranscribing ? 'Generating transcript...' : 'Save recording'}
+              >
+                <Check size={24} />
+              </button>
+            </div>
+          </div>
+
+          <aside className="recorder-side panel-soft">
+            <p className="panel-label">Preview</p>
+
+            {draftAudioUrl ? (
+              <div className="audio-preview">
+                <audio controls src={draftAudioUrl} />
+              </div>
+            ) : (
+              <div className="empty-state recorder-empty">Audio preview appears here after recording.</div>
+            )}
+
+          </aside>
+        </div>
       </div>
     </section>
   );

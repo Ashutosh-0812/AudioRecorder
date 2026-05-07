@@ -42,24 +42,12 @@ export function ModeSelection({
   selectedMode,
   onModeSelect,
   mode,
-  onLogout,
   onContinue,
   recordingMeta,
-  onSpeakerCountChange,
-  speakers,
-  onEditSpeakers
+  onSpeakerCountChange
 }) {
   return (
     <section className="app-shell">
-      <header className="topbar">
-        <div>
-          <div className="eyebrow">Welcome back</div>
-          <h2>{session?.name}</h2>
-        </div>
-        <button className="ghost-button" onClick={onLogout}>
-          Logout
-        </button>
-      </header>
 
       <div className="content-grid">
         <aside className="panel intro-panel">
@@ -73,19 +61,23 @@ export function ModeSelection({
 
           {(selectedMode === 'interview' || selectedMode === 'meeting') && (
             <div className="speaker-config">
-              <label>
-                Number of speakers
-                <input
-                  type="number"
-                  min="1"
-                  max="10"
-                  value={recordingMeta.speakerCount}
-                  onChange={(e) => onSpeakerCountChange(Number(e.target.value))}
-                />
-              </label>
-              <button type="button" className="primary-button" onClick={onEditSpeakers}>
-                Edit speaker names
-              </button>
+              {selectedMode === 'interview' ? (
+                <label>
+                  Number of speakers
+                  <input type="number" value="2" disabled />
+                </label>
+              ) : (
+                <label>
+                  Number of speakers
+                  <input
+                    type="number"
+                    min="1"
+                    max="10"
+                    value={recordingMeta.speakerCount}
+                    onChange={(e) => onSpeakerCountChange(Number(e.target.value))}
+                  />
+                </label>
+              )}
             </div>
           )}
         </aside>

@@ -16,7 +16,7 @@ async function create(req, res, next) {
       throw new ApiError(400, errors.join(', '));
     }
 
-    const recording = await uploadRecording(req.file, value);
+    const recording = await uploadRecording(req.file, value, req.user.userId);
 
     res.status(201).json(new ApiResponse(true, 'Recording uploaded successfully', recording));
   } catch (error) {
@@ -26,7 +26,7 @@ async function create(req, res, next) {
 
 async function list(req, res, next) {
   try {
-    const recordings = await getAllRecordings();
+    const recordings = await getAllRecordings(req.user.userId);
     res.json(new ApiResponse(true, 'Recordings fetched successfully', recordings));
   } catch (error) {
     next(error);
@@ -35,7 +35,7 @@ async function list(req, res, next) {
 
 async function details(req, res, next) {
   try {
-    const recording = await getRecording(req.params.id);
+    const recording = await getRecording(req.params.id, req.user.userId);
     res.json(new ApiResponse(true, 'Recording fetched successfully', recording));
   } catch (error) {
     next(error);
@@ -44,7 +44,7 @@ async function details(req, res, next) {
 
 async function remove(req, res, next) {
   try {
-    const recording = await removeRecording(req.params.id);
+    const recording = await removeRecording(req.params.id, req.user.userId);
     res.json(new ApiResponse(true, 'Recording deleted successfully', recording));
   } catch (error) {
     next(error);

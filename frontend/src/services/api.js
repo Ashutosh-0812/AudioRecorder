@@ -82,11 +82,11 @@ function normalizeRecording(recording) {
     modeLabel: recording.modeLabel || MODE_LABELS[recording.mode] || recording.mode || 'Solo',
     keywords: Array.isArray(recording.keywords) ? recording.keywords.join(', ') : String(recording.keywords || ''),
     speakerCount: recording.speakerCount || 1,
-    speakers: recording.speakers || [],
     audioUrl: recording.audioUrl || recording.audio?.secureUrl || '',
     transcript: recording.transcript || '',
     summary: recording.summary || '',
     status: recording.status || 'uploaded',
+    transcriptionModel: recording.transcriptionModel || 'openai',
     createdAt: recording.createdAt || new Date().toISOString(),
     originalFileName: recording.originalFileName || ''
   };
@@ -213,45 +213,35 @@ export const recordingsApi = {
     }
   },
   async save(recording) {
-    const current = readJson(RECORDINGS_STORAGE_KEY, []);
-
     if (!recording.audioBlob) {
-      const next = [{ id: crypto.randomUUID(), ...recording }, ...current];
-      writeJson(RECORDINGS_STORAGE_KEY, next);
-      return Promise.resolve(next[0]);
+      throw new Error('Audio recording is required before saving');
     }
 
-    try {
-      const formData = new FormData();
-      formData.append('audio', recording.audioBlob, recording.audioName || 'recording.webm');
-      formData.append('name', recording.fileName || recording.name || 'Untitled recording');
-      formData.append('mode', recording.mode || 'solo');
-      formData.append('keywords', recording.keywords || '');
-      formData.append('speakerCount', String(recording.speakerCount || 1));
-      formData.append('speakers', JSON.stringify(recording.speakers || []));
+    const formData = new FormData();
+    formData.append('audio', recording.audioBlob, recording.audioName || 'recording.webm');
+    formData.append('name', recording.fileName || recording.name || 'Untitled recording');
+    formData.append('mode', recording.mode || 'solo');
+    formData.append('keywords', recording.keywords || '');
+    formData.append('speakerCount', String(recording.speakerCount || 1));
+    formData.append('transcriptionModel', recording.transcriptionModel || 'openai');
 
-      const response = await fetch(`${API_BASE_URL}/recordings`, {
-        method: 'POST',
-        headers: buildAuthHeaders(),
-        body: formData
-      });
+    const response = await fetch(`${API_BASE_URL}/recordings`, {
+      method: 'POST',
+      headers: buildAuthHeaders(),
+      body: formData
+    });
 
-      const payload = await response.json().catch(() => null);
+    const payload = await response.json().catch(() => null);
 
-      if (!response.ok) {
-        throw new Error(payload?.message || 'Failed to save recording');
-      }
-
-      const saved = normalizeRecording(payload?.data);
-      const next = [saved, ...current.filter((item) => item.id !== saved.id)];
-      writeJson(RECORDINGS_STORAGE_KEY, next);
-      return saved;
-    } catch (error) {
-      console.warn('Backend save unavailable, using local storage fallback', error);
-      const next = [{ id: crypto.randomUUID(), ...recording }, ...current];
-      writeJson(RECORDINGS_STORAGE_KEY, next);
-      return next[0];
+    if (!response.ok) {
+      throw new Error(payload?.message || 'Failed to save recording');
     }
+
+    const saved = normalizeRecording(payload?.data);
+    const current = readJson(RECORDINGS_STORAGE_KEY, []);
+    const next = [saved, ...current.filter((item) => item.id !== saved.id)];
+    writeJson(RECORDINGS_STORAGE_KEY, next);
+    return saved;
   },
   async transcribe(recordingId) {
     try {

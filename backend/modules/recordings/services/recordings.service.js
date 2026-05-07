@@ -28,43 +28,23 @@ function initializeSpeakers(mode, speakerCount) {
   return speakers;
 }
 
-function parseSpeakers(value) {
-  if (!value) {
-    return [];
-  }
-
-  if (Array.isArray(value)) {
-    return value;
-  }
-
-  if (typeof value === 'string') {
-    try {
-      const parsed = JSON.parse(value);
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
-  }
-
-  return [];
-}
-
-async function uploadRecording(file, payload) {
+async function uploadRecording(file, payload, userId) {
   if (!file) {
     throw new ApiError(400, 'audio file is required');
   }
 
   const cloudinaryResult = await uploadAudio(file.buffer, buildPublicId(payload.name || path.parse(file.originalname).name));
-  const providedSpeakers = parseSpeakers(payload.speakers);
-  const speakers = providedSpeakers.length > 0 ? providedSpeakers : initializeSpeakers(payload.mode, payload.speakerCount);
-  const speakerCount = Number(payload.speakerCount || speakers.length || 1);
+  const speakerCount = payload.mode === 'interview' ? 2 : Number(payload.speakerCount || 1);
+  const speakers = initializeSpeakers(payload.mode, speakerCount);
 
   return createRecording({
+    userId,
     name: payload.name,
     mode: payload.mode,
     keywords: payload.keywords,
     speakerCount,
     speakers,
+    transcriptionModel: payload.transcriptionModel || 'openai',
     originalFileName: file.originalname,
     audio: {
       publicId: cloudinaryResult.public_id,
@@ -77,12 +57,12 @@ async function uploadRecording(file, payload) {
   });
 }
 
-async function getAllRecordings() {
-  return listRecordings();
+async function getAllRecordings(userId) {
+  return listRecordings(userId);
 }
 
-async function getRecording(id) {
-  const recording = await findRecordingById(id);
+async function getRecording(id, userId) {
+  const recording = await findRecordingById(id, userId);
 
   if (!recording) {
     throw new ApiError(404, 'Recording not found');
@@ -91,8 +71,8 @@ async function getRecording(id) {
   return recording;
 }
 
-async function removeRecording(id) {
-  const recording = await findRecordingById(id);
+async function removeRecording(id, userId) {
+  const recording = await findRecordingById(id, userId);
 
   if (!recording) {
     throw new ApiError(404, 'Recording not found');

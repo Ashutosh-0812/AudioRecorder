@@ -5,8 +5,6 @@ export function AuthView({
   setCredentials,
   onRegister,
   onLogin,
-  statusMessage,
-  errorMessage,
   isBusy
 }) {
   return (
@@ -59,9 +57,6 @@ export function AuthView({
               autoComplete={authTab === 'login' ? 'current-password' : 'new-password'}
             />
           </label>
-
-          {errorMessage && <div className="message error">{errorMessage}</div>}
-          {statusMessage && <div className="message success">{statusMessage}</div>}
 
           <button className="primary-button" disabled={isBusy} type="submit">
             {isBusy ? 'Please wait...' : authTab === 'login' ? 'Login' : 'Create account'}

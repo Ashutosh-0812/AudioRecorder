@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
+import { Toaster, toast } from 'react-hot-toast';
 import { authApi, recordingsApi } from './services/api';
 import { MODES } from './components/ModeSelection';
+import { TopNav } from './components/TopNav';
 import { AuthPage } from './pages/AuthPage';
 import { ModePage } from './pages/ModePage';
 import { RecorderPage } from './pages/RecorderPage';
@@ -15,21 +18,17 @@ const blankCredentials = {
 const blankRecordingMeta = {
   fileName: '',
   keywords: '',
-  speakerCount: '1'
+  speakerCount: '1',
+  transcriptionModel: 'openai'
 };
 
 function App() {
   const [session, setSession] = useState(() => authApi.getSession());
-  const [view, setView] = useState(session ? 'mode' : 'auth');
   const [authTab, setAuthTab] = useState('login');
   const [selectedMode, setSelectedMode] = useState('solo');
   const [credentials, setCredentials] = useState(blankCredentials);
   const [recordingMeta, setRecordingMeta] = useState(blankRecordingMeta);
-  const [speakers, setSpeakers] = useState([]);
-  const [showSpeakerEditor, setShowSpeakerEditor] = useState(false);
   const [recordings, setRecordings] = useState([]);
-  const [statusMessage, setStatusMessage] = useState('');
-  const [errorMessage, setErrorMessage] = useState('');
   const [isBusy, setIsBusy] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
@@ -41,6 +40,7 @@ function App() {
   const streamRef = useRef(null);
   const chunksRef = useRef([]);
   const timerRef = useRef(null);
+  const navigate = useNavigate();
 
   const mode = useMemo(
     () => MODES.find((item) => item.key === selectedMode) || MODES[0],
@@ -86,81 +86,40 @@ function App() {
     };
   }, []);
 
-  function resetMessages() {
-    setStatusMessage('');
-    setErrorMessage('');
-  }
-
-  function initializeSpeakers(count) {
-    const safeCount = Math.max(1, Math.min(10, Number(count) || 1));
-
-    setSpeakers((current) => {
-      const nextSpeakers = [];
-
-      for (let i = 1; i <= safeCount; i++) {
-        nextSpeakers.push(
-          current[i - 1] || {
-            id: `speaker_${i}`,
-            name: `Speaker ${i}`,
-            role: ''
-          }
-        );
-      }
-
-      return nextSpeakers.map((speaker, index) => ({
-        ...speaker,
-        id: speaker.id || `speaker_${index + 1}`,
-        name: speaker.name || `Speaker ${index + 1}`,
-        role: speaker.role || ''
-      }));
-    });
-  }
 
   function handleModeSelect(modeKey) {
     setSelectedMode(modeKey);
     const count = modeKey === 'interview' ? 2 : (modeKey === 'meeting' ? 2 : 1);
     setRecordingMeta((current) => ({ ...current, speakerCount: String(count) }));
-    if (modeKey === 'interview' || modeKey === 'meeting') {
-      initializeSpeakers(count);
-    } else {
-      setSpeakers([]);
-    }
   }
 
   function handleSpeakerCountChange(newCount) {
+    if (selectedMode === 'interview') {
+      setRecordingMeta((current) => ({ ...current, speakerCount: '2' }));
+      return;
+    }
+
     const safeCount = Math.max(1, Math.min(10, Number(newCount) || 1));
     setRecordingMeta((current) => ({ ...current, speakerCount: String(safeCount) }));
-    if (selectedMode === 'interview' || selectedMode === 'meeting') {
-      initializeSpeakers(safeCount);
-    }
-  }
-
-  function updateSpeaker(index, field, value) {
-    setSpeakers((current) =>
-      current.map((speaker, i) =>
-        i === index ? { ...speaker, [field]: value } : speaker
-      )
-    );
   }
 
   async function handleRegister(event) {
     event.preventDefault();
-    resetMessages();
     setIsBusy(true);
 
     try {
       setAuthTab('login');
       const user = await authApi.register(credentials);
       setSession(null);
-      setView('auth');
-      setStatusMessage('Account created. Please log in.');
+      navigate('/auth', { replace: true });
+      toast.success('Account created. Please log in.');
       setCredentials({
         name: '',
         email: user?.email || credentials.email,
         password: ''
       });
     } catch (error) {
-      setErrorMessage(error.message);
+      toast.error(error.message || 'Registration failed.');
     } finally {
       setIsBusy(false);
     }
@@ -168,17 +127,16 @@ function App() {
 
   async function handleLogin(event) {
     event.preventDefault();
-    resetMessages();
     setIsBusy(true);
 
     try {
       const user = await authApi.login(credentials);
       setSession(user);
-      setView('mode');
-      setStatusMessage('Logged in successfully.');
+      navigate('/mode', { replace: true });
+      toast.success('Logged in successfully.');
       setCredentials(blankCredentials);
     } catch (error) {
-      setErrorMessage(error.message);
+      toast.error(error.message || 'Login failed.');
     } finally {
       setIsBusy(false);
     }
@@ -187,19 +145,16 @@ function App() {
   function handleLogout() {
     authApi.logout();
     setSession(null);
-    setView('auth');
+    navigate('/auth', { replace: true });
     setIsRecording(false);
     setIsPaused(false);
     setElapsed(0);
     setDraftAudioUrl('');
     setDraftAudioBlob(null);
-    setSpeakers([]);
-    setStatusMessage('Logged out.');
+    toast.success('Logged out.');
   }
 
   async function startRecording() {
-    resetMessages();
-
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const recorder = new MediaRecorder(stream, { mimeType: 'audio/webm' });
@@ -229,9 +184,9 @@ function App() {
       setElapsed(0);
       setIsRecording(true);
       setIsPaused(false);
-      setStatusMessage(`Recording started in ${mode.title} mode.`);
+      toast.success(`Recording started in ${mode.title} mode.`);
     } catch (error) {
-      setErrorMessage('Microphone access is required to record audio.');
+      toast.error('Microphone access is required to record audio.');
     }
   }
 
@@ -244,7 +199,7 @@ function App() {
 
     recorder.pause();
     setIsPaused(true);
-    setStatusMessage('Recording paused.');
+    toast('Recording paused.');
   }
 
   function resumeRecording() {
@@ -256,7 +211,7 @@ function App() {
 
     recorder.resume();
     setIsPaused(false);
-    setStatusMessage('Recording resumed.');
+    toast.success('Recording resumed.');
   }
 
   function stopRecording() {
@@ -277,14 +232,12 @@ function App() {
 
     setIsRecording(false);
     setIsPaused(false);
-    setStatusMessage('Recording ended. Fill details and save it.');
+    toast('Recording ended. Fill details and save it.');
   }
 
   async function saveRecording() {
-    resetMessages();
-
     if (!draftAudioBlob) {
-      setErrorMessage('Record audio before saving.');
+      toast.error('Record audio before saving.');
       return;
     }
 
@@ -294,7 +247,7 @@ function App() {
       fileName: recordingMeta.fileName || `${mode.key}-${Date.now()}`,
       keywords: recordingMeta.keywords,
       speakerCount: Number(recordingMeta.speakerCount || 1),
-      speakers,
+      transcriptionModel: recordingMeta.transcriptionModel || 'openai',
       createdAt: new Date().toISOString(),
       audioBlob: draftAudioBlob,
       audioName: `${recordingMeta.fileName || mode.key}.webm`,
@@ -306,12 +259,11 @@ function App() {
       setIsBusy(true);
       const saved = await recordingsApi.save(payload);
       setRecordings((current) => [saved, ...current.filter((rec) => rec.id !== saved.id)]);
-      setStatusMessage('Recording saved. Generating transcript...');
+      toast.success('Recording saved. Generating transcript...');
       setRecordingMeta(blankRecordingMeta);
       setDraftAudioUrl('');
       setDraftAudioBlob(null);
       setElapsed(0);
-      setSpeakers([]);
 
       // Trigger transcription if backend is available
       if (saved.id && recordingsApi.transcribe) {
@@ -319,7 +271,7 @@ function App() {
         try {
           const result = await recordingsApi.transcribe(saved.id);
           if (result) {
-            setStatusMessage('Transcription completed!');
+            toast.success('Transcription completed!');
             setRecordings((current) =>
               current.map((rec) =>
                 rec.id === saved.id
@@ -329,16 +281,16 @@ function App() {
             );
           }
         } catch (transcribeError) {
-          setStatusMessage('Transcript generation pending. Check back later.');
+          toast.error('Transcript generation pending. Check back later.');
           console.error('Transcription error:', transcribeError);
         } finally {
           setIsTranscribing(false);
         }
       }
 
-      setView('records');
+      navigate('/recordings');
     } catch (error) {
-      setErrorMessage(error.message);
+      toast.error(error.message || 'Failed to save recording.');
     } finally {
       setIsBusy(false);
     }
@@ -353,8 +305,6 @@ function App() {
         setCredentials={setCredentials}
         onRegister={handleRegister}
         onLogin={handleLogin}
-        statusMessage={statusMessage}
-        errorMessage={errorMessage}
         isBusy={isBusy}
       />
     );
@@ -362,72 +312,84 @@ function App() {
 
   function renderModeSelection() {
     return (
-      <ModePage
-        session={session}
-        selectedMode={selectedMode}
-        onModeSelect={handleModeSelect}
-        mode={mode}
-        onLogout={handleLogout}
-        onContinue={() => setView('record')}
-        recordingMeta={recordingMeta}
-        onSpeakerCountChange={handleSpeakerCountChange}
-        speakers={speakers}
-        onEditSpeakers={() => setShowSpeakerEditor(true)}
-      />
+      <div className="dashboard-shell">
+        <TopNav session={session} onHome={() => navigate('/mode')} onRecording={() => navigate('/recordings')} onLogout={handleLogout} />
+        <ModePage
+          session={session}
+          selectedMode={selectedMode}
+          onModeSelect={handleModeSelect}
+          mode={mode}
+          onContinue={() => navigate('/record')}
+          recordingMeta={recordingMeta}
+          onSpeakerCountChange={handleSpeakerCountChange}
+        />
+      </div>
     );
   }
 
   function renderRecorder() {
     return (
-      <RecorderPage
-        session={session}
-        mode={mode}
-        elapsed={elapsed}
-        isRecording={isRecording}
-        isPaused={isPaused}
-        recordingMeta={recordingMeta}
-        setRecordingMeta={setRecordingMeta}
-        speakers={speakers}
-        draftAudioUrl={draftAudioUrl}
-        statusMessage={statusMessage}
-        errorMessage={errorMessage}
-        isBusy={isBusy}
-        isTranscribing={isTranscribing}
-        onGoBack={() => setView('mode')}
-        onStartRecording={startRecording}
-        onPauseRecording={pauseRecording}
-        onResumeRecording={resumeRecording}
-        onStopRecording={stopRecording}
-        onSaveRecording={saveRecording}
-        onShowRecords={() => setView('records')}
-        onEditSpeakers={() => setShowSpeakerEditor(true)}
-        onUpdateSpeaker={updateSpeaker}
-        onCloseSpeakerEditor={() => setShowSpeakerEditor(false)}
-        showSpeakerEditor={showSpeakerEditor}
-      />
+      <div className="dashboard-shell">
+        <TopNav session={session} onHome={() => navigate('/mode')} onRecording={() => navigate('/recordings')} onLogout={handleLogout} />
+        <RecorderPage
+          session={session}
+          mode={mode}
+          elapsed={elapsed}
+          isRecording={isRecording}
+          isPaused={isPaused}
+          recordingMeta={recordingMeta}
+          setRecordingMeta={setRecordingMeta}
+          draftAudioUrl={draftAudioUrl}
+          isBusy={isBusy}
+          isTranscribing={isTranscribing}
+          onGoBack={() => navigate('/mode')}
+          onStartRecording={startRecording}
+          onPauseRecording={pauseRecording}
+          onResumeRecording={resumeRecording}
+          onStopRecording={stopRecording}
+          onSaveRecording={saveRecording}
+        />
+      </div>
     );
   }
 
   function renderRecords() {
     return (
-      <RecordsPage
-        session={session}
-        recordings={recordings}
-        onGoBack={() => setView('record')}
-        onLogout={handleLogout}
-      />
+      <div className="dashboard-shell">
+        <TopNav session={session} onHome={() => navigate('/mode')} onRecording={() => navigate('/recordings')} onLogout={handleLogout} />
+        <RecordsPage
+          session={session}
+          recordings={recordings}
+          onGoBack={() => navigate('/record')}
+        />
+      </div>
     );
   }
 
   return (
     <div className="app-root">
+      <Toaster
+        position="top-right"
+        toastOptions={{
+          duration: 2800,
+          style: {
+            borderRadius: '12px',
+            border: '1px solid rgba(15, 23, 42, 0.08)',
+            boxShadow: '0 10px 30px rgba(15, 23, 42, 0.12)'
+          }
+        }}
+      />
       <div className="ambient ambient-one" />
       <div className="ambient ambient-two" />
       <div className="ambient ambient-three" />
-      {view === 'auth' && renderAuth()}
-      {view === 'mode' && renderModeSelection()}
-      {view === 'record' && renderRecorder()}
-      {view === 'records' && renderRecords()}
+      <Routes>
+        <Route path="/" element={<Navigate to={session ? '/mode' : '/auth'} replace />} />
+        <Route path="/auth" element={session ? <Navigate to="/mode" replace /> : renderAuth()} />
+        <Route path="/mode" element={session ? renderModeSelection() : <Navigate to="/auth" replace />} />
+        <Route path="/record" element={session ? renderRecorder() : <Navigate to="/auth" replace />} />
+        <Route path="/recordings" element={session ? renderRecords() : <Navigate to="/auth" replace />} />
+        <Route path="*" element={<Navigate to={session ? '/mode' : '/auth'} replace />} />
+      </Routes>
     </div>
   );
 }

@@ -13,6 +13,9 @@ const config = {
   },
   openai: {
     apiKey: process.env.OPENAI_API_KEY || ''
+  },
+  sargam: {
+    apiKey: process.env.SARGAM_API_KEY || ''
   }
 };
 
