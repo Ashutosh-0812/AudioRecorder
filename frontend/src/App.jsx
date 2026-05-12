@@ -3,9 +3,7 @@ import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { Toaster, toast } from 'react-hot-toast';
 import { authApi, recordingsApi } from './services/api';
 import { MODES } from './components/ModeSelection';
-import { TopNav } from './components/TopNav';
 import { AuthPage } from './pages/AuthPage';
-import { ModePage } from './pages/ModePage';
 import { RecorderPage } from './pages/RecorderPage';
 import { RecordsPage } from './pages/RecordsPage';
 
@@ -93,16 +91,6 @@ function App() {
     setRecordingMeta((current) => ({ ...current, speakerCount: String(count) }));
   }
 
-  function handleSpeakerCountChange(newCount) {
-    if (selectedMode === 'interview') {
-      setRecordingMeta((current) => ({ ...current, speakerCount: '2' }));
-      return;
-    }
-
-    const safeCount = Math.max(1, Math.min(10, Number(newCount) || 1));
-    setRecordingMeta((current) => ({ ...current, speakerCount: String(safeCount) }));
-  }
-
   async function handleRegister(event) {
     event.preventDefault();
     setIsBusy(true);
@@ -132,7 +120,7 @@ function App() {
     try {
       const user = await authApi.login(credentials);
       setSession(user);
-      navigate('/mode', { replace: true });
+      navigate('/record', { replace: true });
       toast.success('Logged in successfully.');
       setCredentials(blankCredentials);
     } catch (error) {
@@ -310,59 +298,40 @@ function App() {
     );
   }
 
-  function renderModeSelection() {
-    return (
-      <div className="dashboard-shell">
-        <TopNav session={session} onHome={() => navigate('/mode')} onRecording={() => navigate('/recordings')} onLogout={handleLogout} />
-        <ModePage
-          session={session}
-          selectedMode={selectedMode}
-          onModeSelect={handleModeSelect}
-          mode={mode}
-          onContinue={() => navigate('/record')}
-          recordingMeta={recordingMeta}
-          onSpeakerCountChange={handleSpeakerCountChange}
-        />
-      </div>
-    );
-  }
-
   function renderRecorder() {
     return (
-      <div className="dashboard-shell">
-        <TopNav session={session} onHome={() => navigate('/mode')} onRecording={() => navigate('/recordings')} onLogout={handleLogout} />
-        <RecorderPage
-          session={session}
-          mode={mode}
-          elapsed={elapsed}
-          isRecording={isRecording}
-          isPaused={isPaused}
-          recordingMeta={recordingMeta}
-          setRecordingMeta={setRecordingMeta}
-          draftAudioUrl={draftAudioUrl}
-          isBusy={isBusy}
-          isTranscribing={isTranscribing}
-          onGoBack={() => navigate('/mode')}
-          onStartRecording={startRecording}
-          onPauseRecording={pauseRecording}
-          onResumeRecording={resumeRecording}
-          onStopRecording={stopRecording}
-          onSaveRecording={saveRecording}
-        />
-      </div>
+      <RecorderPage
+        session={session}
+        mode={mode}
+        selectedMode={selectedMode}
+        elapsed={elapsed}
+        isRecording={isRecording}
+        isPaused={isPaused}
+        recordingMeta={recordingMeta}
+        setRecordingMeta={setRecordingMeta}
+        draftAudioUrl={draftAudioUrl}
+        isBusy={isBusy}
+        isTranscribing={isTranscribing}
+        onModeSelect={handleModeSelect}
+        onStartRecording={startRecording}
+        onPauseRecording={pauseRecording}
+        onResumeRecording={resumeRecording}
+        onStopRecording={stopRecording}
+        onSaveRecording={saveRecording}
+        onOpenRecords={() => navigate('/recordings')}
+        onLogout={handleLogout}
+      />
     );
   }
 
   function renderRecords() {
     return (
-      <div className="dashboard-shell">
-        <TopNav session={session} onHome={() => navigate('/mode')} onRecording={() => navigate('/recordings')} onLogout={handleLogout} />
-        <RecordsPage
-          session={session}
-          recordings={recordings}
-          onGoBack={() => navigate('/record')}
-        />
-      </div>
+      <RecordsPage
+        session={session}
+        recordings={recordings}
+        onGoBack={() => navigate('/record')}
+        onLogout={handleLogout}
+      />
     );
   }
 
@@ -383,12 +352,12 @@ function App() {
       <div className="ambient ambient-two" />
       <div className="ambient ambient-three" />
       <Routes>
-        <Route path="/" element={<Navigate to={session ? '/mode' : '/auth'} replace />} />
+        <Route path="/" element={<Navigate to={session ? '/record' : '/auth'} replace />} />
         <Route path="/auth" element={session ? <Navigate to="/mode" replace /> : renderAuth()} />
-        <Route path="/mode" element={session ? renderModeSelection() : <Navigate to="/auth" replace />} />
+        <Route path="/mode" element={session ? <Navigate to="/record" replace /> : <Navigate to="/auth" replace />} />
         <Route path="/record" element={session ? renderRecorder() : <Navigate to="/auth" replace />} />
         <Route path="/recordings" element={session ? renderRecords() : <Navigate to="/auth" replace />} />
-        <Route path="*" element={<Navigate to={session ? '/mode' : '/auth'} replace />} />
+        <Route path="*" element={<Navigate to={session ? '/record' : '/auth'} replace />} />
       </Routes>
     </div>
   );

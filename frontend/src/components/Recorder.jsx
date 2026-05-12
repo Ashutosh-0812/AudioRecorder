@@ -1,8 +1,10 @@
-import { Play, Pause, Square, Save, X, Check } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Pause, Play, Settings, Square } from 'lucide-react';
+import { MODES } from './ModeSelection';
 
 export function Recorder({
-  session,
   mode,
+  selectedMode,
   elapsed,
   isRecording,
   isPaused,
@@ -11,40 +13,197 @@ export function Recorder({
   draftAudioUrl,
   isBusy,
   isTranscribing,
-  onGoBack,
+  onModeSelect,
   onStartRecording,
   onPauseRecording,
   onResumeRecording,
   onStopRecording,
-  onSaveRecording
+  onSaveRecording,
+  onOpenRecords,
+  onLogout
 }) {
+  const [isModeOpen, setIsModeOpen] = useState(false);
+  const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef(null);
+
+  function handleSaveClick() {
+    setIsSaveModalOpen(true);
+  }
+
+  function handleConfirmSave() {
+    setIsSaveModalOpen(false);
+    onSaveRecording();
+  }
+
+  useEffect(() => {
+    function handleClickOutside(event) {
+      if (menuRef.current && !menuRef.current.contains(event.target)) {
+        setMenuOpen(false);
+      }
+    }
+
+    function handleEscape(event) {
+      if (event.key === 'Escape') {
+        setMenuOpen(false);
+        setIsModeOpen(false);
+      }
+    }
+
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, []);
+
+  useEffect(() => {
+    const shouldLock = isModeOpen || isSaveModalOpen;
+    document.body.classList.toggle('modal-open', shouldLock);
+    return () => {
+      document.body.classList.remove('modal-open');
+    };
+  }, [isModeOpen, isSaveModalOpen]);
+
   return (
     <section className="recorder-shell">
-      <div className="recorder-panel panel">
-        <div className="recorder-hero">
-          <div>
-            <p className="eyebrow eyebrow-dark">Recording session</p>
-            <div className="recorder-title-row">
-              <button type="button" className="ghost-button" onClick={onGoBack}>
-                ← Back
+      <div className="device-frame">
+        <header className="app-header">
+          <h1>Sound Recorder</h1>
+          <div className={`settings-menu ${menuOpen ? 'open' : ''}`} ref={menuRef}>
+            <button
+              type="button"
+              className="icon-only"
+              onClick={() => setMenuOpen((current) => !current)}
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              aria-label="Settings"
+            >
+              <Settings size={20} />
+            </button>
+            <div className="menu-pop" role="menu">
+              <button
+                type="button"
+                className="menu-item danger"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onLogout();
+                }}
+              >
+                Logout
               </button>
-              <div>
-                <h2>Sound Recorder</h2>
-              </div>
             </div>
           </div>
-          <div className="recorder-status-card">
-            <span className={`status-pill ${isRecording ? (isPaused ? 'paused' : 'live') : 'idle'}`}>
-              {isRecording ? (isPaused ? 'Paused' : 'Recording') : 'Ready'}
-            </span>
-            <strong>{formatTime(elapsed)}</strong>
-            <small>{mode.title} mode</small>
+        </header>
+
+        <div className="timer-block">
+          <div className="timer-display">{formatTime(elapsed)}</div>
+          <div className="timer-status">
+            {isRecording ? (isPaused ? 'Paused' : 'Recording...') : 'Ready to record'}
+          </div>
+          <div className={`waveform ${isRecording && !isPaused ? 'active' : ''}`} aria-hidden="true">
+            <span />
+            <span />
+            <span />
+            <span />
+            <span />
           </div>
         </div>
 
-        <div className="recorder-grid">
-          <div className="recorder-main">
-            <div className="meta-grid recorder-meta-grid">
+        <button type="button" className="mode-pill" onClick={() => setIsModeOpen(true)}>
+          {mode.title} Mode
+        </button>
+
+        <div className="control-strip">
+          <div className="control-item">
+            <button
+              type="button"
+              className="control-circle end"
+              onClick={onStopRecording}
+              disabled={!isRecording && !draftAudioUrl}
+            >
+              <Square size={18} />
+            </button>
+            <span className="control-label">End</span>
+          </div>
+
+          <div className="control-item">
+            {!isRecording ? (
+              <button type="button" className="control-circle primary" onClick={onStartRecording}>
+                <Play size={22} />
+              </button>
+            ) : isPaused ? (
+              <button type="button" className="control-circle primary" onClick={onResumeRecording}>
+                <Play size={22} />
+              </button>
+            ) : (
+              <button type="button" className="control-circle primary" onClick={onPauseRecording}>
+                <Pause size={22} />
+              </button>
+            )}
+            <span className="control-label">{isRecording ? (isPaused ? 'Resume' : 'Pause') : 'Record'}</span>
+          </div>
+
+          <div className="control-item">
+            <button type="button" className="control-circle ghost" onClick={onOpenRecords}>
+              <span className="list-dot" />
+            </button>
+            <span className="control-label">Records</span>
+          </div>
+        </div>
+
+        {draftAudioUrl && (
+          <button
+            type="button"
+            className="save-pill"
+            onClick={handleSaveClick}
+            disabled={isBusy}
+          >
+            {isBusy ? 'Saving...' : isTranscribing ? 'Generating transcript...' : 'Save recording'}
+          </button>
+        )}
+      </div>
+
+      {isModeOpen && (
+        <div className="modal-overlay" onClick={() => setIsModeOpen(false)}>
+          <div className="modal-card mode-modal" onClick={(event) => event.stopPropagation()}>
+            <div className="section-head">
+              <h3>Recording mode</h3>
+              <button type="button" className="ghost-button" onClick={() => setIsModeOpen(false)}>
+                Close
+              </button>
+            </div>
+            <div className="mode-list">
+              {MODES.map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  className={`mode-option ${selectedMode === item.key ? 'selected' : ''}`}
+                  onClick={() => {
+                    onModeSelect(item.key);
+                    setIsModeOpen(false);
+                  }}
+                >
+                  <strong>{item.title}</strong>
+                  <small>{item.description}</small>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {isSaveModalOpen && (
+        <div className="modal-overlay" onClick={() => setIsSaveModalOpen(false)}>
+          <div className="modal-card save-modal" onClick={(event) => event.stopPropagation()}>
+            <div className="section-head">
+              <h3>Recording information</h3>
+              <button type="button" className="ghost-button" onClick={() => setIsSaveModalOpen(false)}>
+                Cancel
+              </button>
+            </div>
+            <div className="save-form">
               <label>
                 File name
                 <input
@@ -77,89 +236,37 @@ export function Recorder({
                   {mode.key === 'interview' ? (
                     <input type="number" value="2" disabled />
                   ) : (
-                    <input
-                      type="number"
-                      min="1"
-                      max="10"
+                    <select
                       value={recordingMeta.speakerCount}
                       onChange={(event) =>
                         setRecordingMeta((current) => ({
                           ...current,
-                          speakerCount: String(Math.max(1, Math.min(10, Number(event.target.value) || 1)))
+                          speakerCount: String(Number(event.target.value))
                         }))
                       }
-                    />
+                    >
+                      {Array.from({ length: 5 }, (_, i) => (
+                        <option key={i + 1} value={i + 1}>
+                          {i + 1}
+                        </option>
+                      ))}
+                    </select>
                   )}
                 </label>
               )}
-            </div>
-
-            <div className="recorder-controls-row">
-              <button 
-                type="button" 
-                className="icon-control end-control" 
-                onClick={onStopRecording} 
-                disabled={!isRecording && !draftAudioUrl}
-                title="End recording"
+              <button
+                type="button"
+                className="primary-button"
+                onClick={handleConfirmSave}
+                disabled={isBusy}
               >
-                <X size={24} />
-              </button>
-              
-              {!isRecording ? (
-                <button 
-                  type="button" 
-                  className="icon-control record-control" 
-                  onClick={onStartRecording}
-                  title="Start recording"
-                >
-                  <Play size={28} />
-                </button>
-              ) : isPaused ? (
-                <button 
-                  type="button" 
-                  className="icon-control pause-control" 
-                  onClick={onResumeRecording}
-                  title="Resume recording"
-                >
-                  <Play size={28} />
-                </button>
-              ) : (
-                <button 
-                  type="button" 
-                  className="icon-control pause-control" 
-                  onClick={onPauseRecording}
-                  title="Pause recording"
-                >
-                  <Pause size={28} />
-                </button>
-              )}
-              
-              <button 
-                type="button" 
-                className="icon-control save-control" 
-                onClick={onSaveRecording} 
-                disabled={!draftAudioUrl || isBusy}
-                title={isBusy ? 'Saving...' : isTranscribing ? 'Generating transcript...' : 'Save recording'}
-              >
-                <Check size={24} />
+                {isBusy ? 'Saving...' : 'Save recording'}
               </button>
             </div>
           </div>
-
-          <aside className="recorder-side panel-soft">
-            <p className="panel-label">Preview</p>
-
-            {draftAudioUrl ? (
-              <div className="audio-preview">
-                <audio controls src={draftAudioUrl} />
-              </div>
-            ) : (
-              <div className="empty-state recorder-empty">Audio preview appears here after recording.</div>
-            )}
-
-          </aside>
         </div>
-      </div>
+      )}
+
     </section>
   );
 }

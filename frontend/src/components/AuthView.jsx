@@ -9,12 +9,12 @@ export function AuthView({
 }) {
   return (
     <section className="auth-shell">
-      <div className="auth-card">
-        <div className="brand-mark">
-          <span />
+      <div className="device-frame auth-frame">
+        <div className="brand-center">
+          <span className="brand-dot" />
         </div>
         <h1>Sound Recorder</h1>
-        <p>Register, log in, choose a mode, record, and save your audio.</p>
+        <p className="muted">Log in to start recording and managing your audio.</p>
 
         <div className="auth-toggle" role="tablist" aria-label="Authentication mode">
           <button className={authTab === 'login' ? 'active' : ''} onClick={() => setAuthTab('login')}>
@@ -53,7 +53,7 @@ export function AuthView({
               type="password"
               value={credentials.password}
               onChange={(event) => setCredentials((current) => ({ ...current, password: event.target.value }))}
-              placeholder="••••••••"
+              placeholder="********"
               autoComplete={authTab === 'login' ? 'current-password' : 'new-password'}
             />
           </label>

@@ -1,18 +1,40 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Settings } from 'lucide-react';
 
-export function RecordingsList({ recordings, onGoBack, session }) {
+export function RecordingsList({ recordings, onGoBack, onLogout, session }) {
   const [activeRecording, setActiveRecording] = useState(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef(null);
 
   useEffect(() => {
     function handleEscape(event) {
       if (event.key === 'Escape') {
         setActiveRecording(null);
+        setMenuOpen(false);
+      }
+    }
+
+    function handleClickOutside(event) {
+      if (menuRef.current && !menuRef.current.contains(event.target)) {
+        setMenuOpen(false);
       }
     }
 
     document.addEventListener('keydown', handleEscape);
-    return () => document.removeEventListener('keydown', handleEscape);
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('keydown', handleEscape);
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
   }, []);
+
+  useEffect(() => {
+    const shouldLock = Boolean(activeRecording);
+    document.body.classList.toggle('modal-open', shouldLock);
+    return () => {
+      document.body.classList.remove('modal-open');
+    };
+  }, [activeRecording]);
 
   function openDetails(recording) {
     setActiveRecording(recording);
@@ -24,57 +46,65 @@ export function RecordingsList({ recordings, onGoBack, session }) {
 
   return (
     <section className="records-shell">
-      <header className="topbar">
-        <button className="ghost-button" onClick={onGoBack}>
-          ← Back
-        </button>
-        <div>
-          <div className="eyebrow">Saved files</div>
-          <h2>Recordings</h2>
-        </div>
-      </header>
-
-      <div className="records-list panel">
-        {recordings.length === 0 ? (
-          <p className="empty-state">No recordings saved yet.</p>
-        ) : (
-          recordings.map((item) => (
-            <article
-              className="record-row"
-              key={item.id}
-              onClick={() => openDetails(item)}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault();
-                  openDetails(item);
-                }
-              }}
+      <div className="device-frame records-frame">
+        <header className="app-header records-header">
+          <button type="button" className="back-button" onClick={onGoBack}>
+            Back
+          </button>
+          <h1>Recordings</h1>
+          <div className={`settings-menu ${menuOpen ? 'open' : ''}`} ref={menuRef}>
+            <button
+              type="button"
+              className="icon-only"
+              onClick={() => setMenuOpen((current) => !current)}
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              aria-label="Settings"
             >
-              <div className="record-icon">♪</div>
-              <div className="record-content">
-                <strong>{item.fileName}</strong>
-                <p>
-                  {item.modeLabel} · {item.keywords || 'No keywords'} · {item.speakerCount} speaker(s)
-                </p>
-                {item.transcript && (
-                  <div className="transcript-preview">
-                    <strong>Transcript:</strong>
-                    <p>{item.transcript.substring(0, 150)}...</p>
-                  </div>
-                )}
-              </div>
-              <div
-                className="record-audio"
-                onClick={(event) => event.stopPropagation()}
-                onKeyDown={(event) => event.stopPropagation()}
+              <Settings size={20} />
+            </button>
+            <div className="menu-pop" role="menu">
+              <button
+                type="button"
+                className="menu-item danger"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onLogout();
+                }}
               >
-                <audio controls src={item.audioUrl} />
-              </div>
-            </article>
-          ))
-        )}
+                Logout
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <div className="records-list">
+          {recordings.length === 0 ? (
+            <p className="empty-state">No recordings saved yet.</p>
+          ) : (
+            recordings.map((item) => (
+              <article
+                className="record-row"
+                key={item.id}
+                onClick={() => openDetails(item)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    openDetails(item);
+                  }
+                }}
+              >
+                <div className="record-icon">REC</div>
+                <div className="record-content">
+                  <strong>{item.fileName}</strong>
+                  <p>{formatListMeta(item)}</p>
+                </div>
+              </article>
+            ))
+          )}
+        </div>
       </div>
 
       {activeRecording && (
@@ -112,4 +142,12 @@ export function RecordingsList({ recordings, onGoBack, session }) {
       )}
     </section>
   );
+}
+
+function formatListMeta(item) {
+  const date = item.createdAt ? new Date(item.createdAt) : null;
+  const dateLabel = date && !Number.isNaN(date.getTime())
+    ? date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+    : 'No date';
+  return `${dateLabel} · ${item.modeLabel || 'Mode'} · ${item.speakerCount || 1} speaker(s)`;
 }
